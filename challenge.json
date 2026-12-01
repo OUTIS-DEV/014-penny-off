@@ -1,0 +1,68 @@
+{
+  "id": "014-penny-off",
+  "number": "014",
+  "title": "Invoice Off by a Penny",
+  "summary": "Invoices come out one penny away from the lines printed on them, so payment reconciliation rejects them.",
+  "difficulty": "Beginner",
+  "type": "Debug",
+  "estimatedMinutes": 25,
+  "stack": [
+    "TypeScript",
+    "Express"
+  ],
+  "skills": [
+    "floating-point",
+    "money-arithmetic",
+    "rounding",
+    "express",
+    "debugging"
+  ],
+  "status": "live",
+  "incident": "Brightwell Educational Supplies invoices schools for stationery and books. Since the November invoices went out, the accounts team's morning reconciliation keeps rejecting payments that are exactly one penny away from the invoice. St Aidan's paid £120.10 for INV-2026-0412 because that is what the four lines add up to, but the invoice says TOTAL DUE £120.09. Fenwick Grammar's invoice is a penny too high. The payments sit in the manual queue and the schools are getting \"payment does not match\" letters.",
+  "expectedBehavior": [
+    "VAT is calculated for each line and rounded to the nearest penny, with an exact half penny rounded up.",
+    "Each line's total is its net amount plus its rounded VAT, and the invoice subtotal, VAT and total due are the sums of the line figures, so the lines always add up to the total.",
+    "Every payment in the bank feed matches its invoice to the penny.",
+    "Routes, validation and response shapes stay the same: money is a string with two decimals, such as \"120.10\"."
+  ],
+  "evidence": [
+    "INV-2026-0412 · Gel pens 62.92 · Whiteboard markers 23.70 · Correction tape 23.98 · Spelling workbooks 9.50",
+    "Subtotal £101.66 · VAT £18.43 · TOTAL DUE £120.09 (the lines add up to £120.10; their VAT column to £18.44)",
+    "[recon] 2026-11-25 INV-2026-0412 St Aidan's C of E Primary School · paid £120.10 · invoiced £120.09 · MISMATCH, sent to manual review",
+    "[recon] 2026-11-26 INV-2026-0415 Fenwick Grammar School · paid £108.40 · invoiced £108.41 · MISMATCH, sent to manual review",
+    "[recon] 6 of 8 payments matched · 2 need manual review",
+    "npm test · invoice arithmetic › half a penny of reduced-rate VAT rounds up — expected vat \"0.95\", total \"19.85\"; received \"0.94\", \"19.84\""
+  ],
+  "evidenceTitle": "printed invoice INV-2026-0412 and the morning reconciliation log",
+  "mission": "Reproduce the penny with the reconciliation log and the printed invoice, work out why the lines and the total disagree, then price invoices in whole pence with the documented rounding rule so every invoice adds up exactly.",
+  "hints": [
+    "Print INV-2026-0412 and add up the columns by hand. Which printed figure does not follow from the lines above it? Then read priceInvoice() in src/invoices/pricing.ts: where is each figure rounded, and what is the subtotal added up from?",
+    "In a Node prompt try 0.1 + 0.2, 4.35 * 100, 18.9 * 0.05 and (0.015).toFixed(2). Pounds stored as JavaScript numbers are binary approximations, and toFixed rounds the approximation, not the decimal you see.",
+    "Convert each unit price to whole pence once, do all arithmetic with integers, work out each line's VAT as Math.floor((net × percent + 50) / 100) so halves round up, add up the rounded line figures for the totals, and format pence with integer division instead of toFixed. Write the rule down in the code."
+  ],
+  "prerequisites": "You need Node.js 20.12+ (22 recommended) and npm. No database or Docker is required.",
+  "setup": [
+    {
+      "title": "Install dependencies",
+      "commands": "npm ci\ncp .env.example .env"
+    },
+    {
+      "title": "Run the API",
+      "commands": "npm run api",
+      "note": "The API listens on 127.0.0.1:3014 with eight seeded invoices (INV-2026-0401 to INV-2026-0421) and the bank feed for 28 November."
+    },
+    {
+      "title": "Reproduce the incident",
+      "commands": "npm run reconcile\ncurl http://127.0.0.1:3014/api/invoices/INV-2026-0412/print",
+      "note": "npm run reconcile prints the accounts team's morning log and does not need the API. Print the invoices it rejects, and INV-2026-0407, and add up their lines."
+    },
+    {
+      "title": "Run the tests",
+      "commands": "npm test",
+      "note": "The contract tests pass on the starter; tests/totals.spec.ts prices tricky invoices and checks every figure to the penny."
+    }
+  ],
+  "investigate": "Start from the evidence: run the reconciliation, print the rejected invoices and add their columns up by hand, keeping track of which printed figures disagree. Then follow one invoice through src/invoices/pricing.ts and note the type of every amount and every place it is rounded. Fix the arithmetic, not the symptoms: keep the routes, the response shapes, the seed data, the bank feed and the exact-match rule in reconciliation as they are.",
+  "testCommand": "npm test",
+  "verifyNote": "The 14 API contract tests pass on the starter. Seven tests in tests/totals.spec.ts intentionally fail until the bug is fixed: five tricky invoices checked to the penny, the check that every stored invoice adds up, and the reconciliation of all eight payments. Two tricky invoices pass on the starter on purpose: floating point is not always wrong, which is why this bug is easy to miss."
+}
